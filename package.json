@@ -1,0 +1,29 @@
+{
+  "name": "interview-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered system design interview simulator built with Next.js, Express, and PostgreSQL",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "postinstall": "npm run db:generate -w @interview-simulator/api",
+    "dev": "concurrently -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev -w @interview-simulator/api",
+    "dev:web": "npm run dev -w @interview-simulator/web",
+    "build": "npm run build -w @interview-simulator/shared && npm run build -w @interview-simulator/api && npm run build -w @interview-simulator/web",
+    "test": "npm run build -w @interview-simulator/shared && npm run test -w @interview-simulator/shared && npm run test -w @interview-simulator/api",
+    "typecheck": "npm run typecheck -w @interview-simulator/shared && npm run typecheck -w @interview-simulator/api && npm run typecheck -w @interview-simulator/web",
+    "lint": "npm run lint -w @interview-simulator/web",
+    "db:migrate": "npm run db:migrate -w @interview-simulator/api",
+    "db:generate": "npm run db:generate -w @interview-simulator/api",
+    "db:deploy": "npm run db:deploy -w @interview-simulator/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

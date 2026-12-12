@@ -1,0 +1,180 @@
+{
+  "metadata": {
+    "appName": "Interview Simulator",
+    "title": "Practice system design interviews with an AI interviewer",
+    "description": "Run realistic system design interviews with an AI interviewer, get a structured evaluation, and track your progress — in English, Arabic, or a natural mix of both."
+  },
+  "nav": {
+    "tryFree": "Try for free",
+    "login": "Log in",
+    "signup": "Sign up",
+    "dashboard": "Dashboard",
+    "logout": "Log out",
+    "language": "Change language"
+  },
+  "landing": {
+    "badge": "AI system design interview practice",
+    "title": "Pass your next system design interview",
+    "subtitle": "Practice with an AI interviewer that asks realistic follow-up questions, challenges your assumptions, and evaluates you like a real hiring panel.",
+    "ctaPrimary": "Try for free",
+    "ctaSecondary": "Create an account",
+    "ctaNote": "Free demo session — no credit card required.",
+    "audience": {
+      "label": "Built for",
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "fullstack": "Full-stack"
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "choose": {
+        "title": "Choose a problem",
+        "description": "Pick a system design problem and a difficulty level that matches your target role."
+      },
+      "interview": {
+        "title": "Have the interview",
+        "description": "Explain your design while the AI interviewer asks follow-up questions and probes weak spots."
+      },
+      "evaluate": {
+        "title": "Get your evaluation",
+        "description": "Receive a structured scorecard with strengths, gaps, and concrete recommendations."
+      }
+    },
+    "stages": {
+      "title": "What you will practice",
+      "items": [
+        "Requirements clarification",
+        "Functional & non-functional requirements",
+        "High-level architecture",
+        "API & data model design",
+        "Deep dives into components",
+        "Scalability & failure scenarios",
+        "Trade-off discussions"
+      ]
+    },
+    "features": {
+      "title": "Why you will actually improve",
+      "realistic": {
+        "title": "A realistic interviewer",
+        "description": "The AI behaves like an interviewer, not a tutor. It pushes back on vague answers and keeps the session moving."
+      },
+      "bilingual": {
+        "title": "Bilingual interviews",
+        "description": "Run sessions in English, Arabic, or a natural mix of both — keep technical terms in English if you prefer."
+      },
+      "evaluation": {
+        "title": "Structured evaluation",
+        "description": "Get competency-level scores, strengths backed by examples from your answers, and clear next steps."
+      },
+      "progress": {
+        "title": "Progress tracking",
+        "description": "Review past sessions and watch your scores improve over time."
+      },
+      "whiteboard": {
+        "title": "Architecture whiteboard",
+        "description": "Sketch your architecture while you talk and get feedback on it."
+      },
+      "voice": {
+        "title": "Voice interviews",
+        "description": "Practice speaking your answers out loud, the way real interviews happen."
+      }
+    },
+    "cta": {
+      "title": "Ready for your first mock interview?",
+      "subtitle": "Start with a free demo session, no account needed.",
+      "button": "Start free demo"
+    },
+    "footer": {
+      "product": "Product",
+      "legal": "Legal",
+      "privacy": "Privacy policy",
+      "terms": "Terms of service",
+      "contact": "Contact",
+      "rights": "All rights reserved."
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Log in to continue your interview practice.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Log in",
+      "submitting": "Logging in…",
+      "noAccount": "Don't have an account?",
+      "signupLink": "Sign up",
+      "forgot": "Forgot your password?"
+    },
+    "signup": {
+      "title": "Create your account",
+      "subtitle": "Save your interviews and track your progress.",
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "passwordHint": "At least 10 characters, with an uppercase letter, a lowercase letter, and a digit.",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "hasAccount": "Already have an account?",
+      "loginLink": "Log in"
+    }
+  },
+  "dashboard": {
+    "greeting": "Welcome back, {name}",
+    "subtitle": "This is your practice space. Interview sessions are on their way.",
+    "startCard": {
+      "title": "Start a new interview",
+      "description": "Text-based system design interviews with the AI interviewer are coming next.",
+      "button": "Get ready",
+      "badge": "Coming soon"
+    },
+    "historyCard": {
+      "title": "Previous interviews",
+      "empty": "No interviews yet. Your history will appear here after your first session."
+    },
+    "accountCard": {
+      "title": "Account",
+      "memberSince": "Member since"
+    }
+  },
+  "demo": {
+    "title": "Free demo session",
+    "description": "Try a short system design interview — no account needed.",
+    "limitNotice": "Each visitor gets {limit, plural, one {one free demo session} other {# free demo sessions}}. Demo sessions are temporary and are not saved. Create an account to keep your history and track your progress.",
+    "start": "Start demo session",
+    "starting": "Starting…",
+    "status": "Sessions used: {used} of {limit}",
+    "reserved": {
+      "title": "Your demo session is reserved",
+      "description": "The interactive interview experience is being built right now, and you are one of the first to try it.",
+      "cta": "Create an account to save your future sessions"
+    },
+    "limitReached": {
+      "title": "Demo limit reached",
+      "description": "You have already used your free demo session.",
+      "cta": "Create an account to keep practicing"
+    }
+  },
+  "apiErrors": {
+    "VALIDATION_ERROR": "Please check the highlighted fields.",
+    "AUTH_INVALID_CREDENTIALS": "Incorrect email or password.",
+    "AUTH_EMAIL_TAKEN": "An account with this email already exists.",
+    "AUTH_UNAUTHORIZED": "Please log in to continue.",
+    "GUEST_LIMIT_REACHED": "You have already used your free demo session.",
+    "RATE_LIMITED": "Too many requests. Please try again in a minute.",
+    "NOT_FOUND": "We couldn't find what you were looking for.",
+    "INTERNAL_ERROR": "Something went wrong on our side. Please try again."
+  },
+  "authErrors": {
+    "nameMinLength": "Name must be at least 2 characters.",
+    "nameMaxLength": "Name must be at most 60 characters.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordRequired": "Enter your password.",
+    "passwordMinLength": "Password must be at least 10 characters.",
+    "passwordMaxLength": "Password must be at most 128 characters.",
+    "passwordLowercase": "Password must include a lowercase letter.",
+    "passwordUppercase": "Password must include an uppercase letter.",
+    "passwordDigit": "Password must include a digit.",
+    "passwordMismatch": "Passwords do not match."
+  }
+}
