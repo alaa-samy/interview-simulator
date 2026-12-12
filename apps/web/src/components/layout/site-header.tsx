@@ -20,11 +20,17 @@ export async function SiteHeader() {
           <LanguageSwitcher />
           <Link
             href="/login"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:text-slate-900"
+            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:text-slate-900 sm:block"
           >
             {t("login")}
           </Link>
-          <ButtonLink href="/signup">{t("signup")}</ButtonLink>
+          <Link
+            href="/signup"
+            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:text-slate-900 md:block"
+          >
+            {t("signup")}
+          </Link>
+          <ButtonLink href="/demo">{t("tryFree")}</ButtonLink>
         </div>
       </div>
     </header>

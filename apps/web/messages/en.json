@@ -16,6 +16,24 @@
     "badge": "AI system design interview practice",
     "title": "Pass your next system design interview",
     "subtitle": "Practice with an AI interviewer that asks realistic follow-up questions, challenges your assumptions, and evaluates you like a real hiring panel.",
+    "interviewPreview": {
+      "title": "It feels like the real interview",
+      "description": "The interviewer opens with a system design problem. You think out loud in English, Arabic, or a natural mix of both. It listens, interrupts to drill into your choices, and pushes you to justify every trade-off.",
+      "modesLabel": "Session modes",
+      "modes": {
+        "voice": "Voice",
+        "text": "Text chat",
+        "whiteboard": "Whiteboard"
+      },
+      "chat": {
+        "interviewer1": "Let's design a URL shortener. How would you start?",
+        "candidate1": "هبدأ بتحديد الـ requirements — we need short unique codes, low latency on redirect, and high read throughput.",
+        "interviewer2": "Good start. Before we go further — how would you handle a hot link getting millions of redirects per second?",
+        "candidate2": "عندي كذا options — caching with Redis, أو consistent hashing for the key-value store, والـ CDN for the top links.",
+        "interviewer3": "That works. Now walk me through the failure modes of your cache layer."
+      },
+      "note": "Sample session — the real interviewer adapts to your answers."
+    },
     "ctaPrimary": "Try for free",
     "ctaSecondary": "Create an account",
     "ctaNote": "Free demo session — no credit card required.",

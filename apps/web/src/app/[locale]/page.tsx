@@ -50,6 +50,51 @@ export default async function LandingPage({ params }: Props) {
 
         <section className="border-y border-slate-200 bg-white">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+            <div className="grid items-center gap-10 lg:grid-cols-2">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">{t("interviewPreview.title")}</h2>
+                <p className="mt-4 text-slate-600">{t("interviewPreview.description")}</p>
+                <div className="mt-6">
+                  <p className="text-sm font-medium text-slate-500">{t("interviewPreview.modesLabel")}</p>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {["voice", "text", "whiteboard"].map((mode) => (
+                      <li
+                        key={mode}
+                        className="rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200"
+                      >
+                        {t(`interviewPreview.modes.${mode}`)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200 sm:p-6">
+                <div className="space-y-3" aria-hidden>
+                  {["interviewer1", "candidate1", "interviewer2", "candidate2", "interviewer3"].map((key) => {
+                    const isInterviewer = key.startsWith("interviewer");
+                    return (
+                      <div key={key} className={isInterviewer ? "flex" : "flex justify-end"}>
+                        <p
+                          className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                            isInterviewer
+                              ? "bg-white text-slate-700 ring-1 ring-slate-200"
+                              : "bg-indigo-600 text-white"
+                          }`}
+                        >
+                          {t(`interviewPreview.chat.${key}`)}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-4 text-center text-xs text-slate-500">{t("interviewPreview.note")}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="mx-auto max-w-3xl">
             <h2 className="text-center text-2xl font-bold text-slate-900 sm:text-3xl">{t("howItWorks.title")}</h2>
             <ol className="mt-10 grid gap-6 md:grid-cols-3">
               {STEP_KEYS.map((key, index) => (
