@@ -72,9 +72,7 @@ export default async function DashboardPage({ params }: Props) {
             </div>
             <p className="mt-2 flex-1 text-sm text-slate-600">{t("startCard.description")}</p>
             <div className="mt-4">
-              <ButtonLink href="/demo" variant="secondary">
-                {t("startCard.button")}
-              </ButtonLink>
+              <ButtonLink href="/interview">{t("startCard.button")}</ButtonLink>
             </div>
           </Card>
           <Card className="flex flex-col">
