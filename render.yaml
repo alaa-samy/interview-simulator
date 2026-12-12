@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: interview-simulator-api
+    runtime: node
+    plan: free
+    rootDir: apps/api
+    buildCommand: cd ../.. && npm ci && npm run build --workspace @interview-simulator/shared --workspace @interview-simulator/api
+    startCommand: npx prisma migrate deploy && node dist/server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GUEST_IDENTIFIER_SALT
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
+      - key: GUEST_DEMO_SESSION_LIMIT
+        value: "1"
