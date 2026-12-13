@@ -24,6 +24,8 @@ export default function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (PROTECTED_SEGMENTS.includes(getSecondSegment(pathname)) && !request.cookies.get(SESSION_COOKIE_NAME)) {
+    console.log('pathname', pathname);
+    console.log("getSecondSegment(pathname)", getSecondSegment(pathname));
     const loginUrl = new URL(`/${getLocaleFromPath(pathname)}/login`, request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);

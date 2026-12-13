@@ -1,4 +1,4 @@
-export const SESSION_COOKIE_NAME = "interviewer.sid";
+export const SESSION_COOKIE_NAME = "SID";
 
 export const API_PREFIX = "/api";
 
@@ -7,5 +7,5 @@ export const PASSWORD_POLICY = {
   maxLength: 128,
   requireLowercase: true,
   requireUppercase: true,
-  requireDigit: true
+  requireDigit: true,
 } as const;

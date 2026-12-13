@@ -11,10 +11,10 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${apiProxyTarget}/api/:path*`
-      }
+        destination: `${apiProxyTarget}/api/:path*`,
+      },
     ];
-  }
+  },
 };
 
 export default withNextIntl(nextConfig);
