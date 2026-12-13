@@ -8,7 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "test": "NODE_ENV=test DATABASE_URL=postgresql://test:test@localhost:5432/test SESSION_SECRET=test-session-secret-0123456789abcdef GUEST_IDENTIFIER_SALT=test-guest-salt node --import tsx --test \"tests/**/*.test.ts\"",
+    "test": "NODE_ENV=test DATABASE_URL=postgresql://test:test@localhost:5432/test SESSION_SECRET=test-session-secret-0123456789abcdef GUEST_IDENTIFIER_SALT=test-guest-salt AI_API_KEY= node --import tsx --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

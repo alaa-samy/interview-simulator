@@ -2,7 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { InterviewerTurn } from "@interview-simulator/shared";
 import { Link } from "@/i18n/navigation";
+import { streamInterviewerTurn } from "@/lib/interview-stream";
 import { InterviewChat, type ChatMessage } from "./interview-chat";
 import { WhiteboardPanel } from "./whiteboard-panel";
 
@@ -18,8 +20,11 @@ const DIFFICULTY_STYLES: Record<QuestionKey, string> = {
   newsFeed: "bg-rose-50 text-rose-700 ring-rose-200"
 };
 
-const FOLLOW_UP_COUNT = 5;
-const TYPING_DELAY_MS = 1100;
+const DIFFICULTY_BY_QUESTION: Record<QuestionKey, string> = {
+  urlShortener: "easy",
+  rateLimiter: "medium",
+  newsFeed: "hard"
+};
 
 function formatElapsed(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60)
@@ -29,19 +34,27 @@ function formatElapsed(totalSeconds: number): string {
   return `${minutes}:${seconds}`;
 }
 
+function appendDelta(messages: ChatMessage[], delta: string): ChatMessage[] {
+  if (messages.length === 0) {
+    return messages;
+  }
+  const next = [...messages];
+  const last = next[next.length - 1];
+  next[next.length - 1] = { ...last, text: last.text + delta };
+  return next;
+}
+
 export function InterviewSession() {
   const t = useTranslations("interview");
+  const tRoot = useTranslations();
   const [phase, setPhase] = useState<Phase>("setup");
   const [questionKey, setQuestionKey] = useState<QuestionKey>("urlShortener");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [typing, setTyping] = useState(false);
-  const [inputDisabled, setInputDisabled] = useState(false);
+  const [streaming, setStreaming] = useState(false);
   const [mobileView, setMobileView] = useState<"chat" | "whiteboard">("chat");
   const [elapsed, setElapsed] = useState(0);
 
   const nextMessageId = useRef(1);
-  const followUpIndex = useRef(0);
-  const replyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (phase !== "active") {
@@ -51,27 +64,15 @@ export function InterviewSession() {
     return () => clearInterval(interval);
   }, [phase]);
 
-  useEffect(
-    () => () => {
-      if (replyTimer.current) {
-        clearTimeout(replyTimer.current);
-      }
-    },
-    []
-  );
-
-  const appendMessage = useCallback((role: ChatMessage["role"], text: string) => {
+  const pushMessage = useCallback((role: ChatMessage["role"], text: string) => {
     setMessages((current) => [...current, { id: nextMessageId.current++, role, text }]);
   }, []);
 
   const startInterview = useCallback(
     (key: QuestionKey) => {
       setQuestionKey(key);
-      nextMessageId.current = 1;
-      followUpIndex.current = 0;
       setMessages([{ id: nextMessageId.current++, role: "interviewer", text: t(`openings.${key}`) }]);
-      setTyping(false);
-      setInputDisabled(false);
+      setStreaming(false);
       setElapsed(0);
       setMobileView("chat");
       setPhase("active");
@@ -79,23 +80,56 @@ export function InterviewSession() {
     [t]
   );
 
-  const handleSend = useCallback(
-    (text: string) => {
-      appendMessage("candidate", text);
-      setTyping(true);
-      replyTimer.current = setTimeout(() => {
-        setTyping(false);
-        if (followUpIndex.current < FOLLOW_UP_COUNT) {
-          appendMessage("interviewer", t(`followUps.${followUpIndex.current}`));
-          followUpIndex.current += 1;
-        } else {
-          appendMessage("interviewer", t("wrapUp"));
-          setInputDisabled(true);
+  const showErrorBubble = useCallback(
+    (code: string) => {
+      setMessages((current) => {
+        if (current.length === 0) {
+          return current;
         }
-      }, TYPING_DELAY_MS);
+        const next = [...current];
+        const last = next[next.length - 1];
+        const errorKey = `apiErrors.${code}`;
+        next[next.length - 1] = {
+          ...last,
+          text: tRoot.has(errorKey) ? tRoot(errorKey) : tRoot("apiErrors.INTERNAL_ERROR")
+        };
+        return next;
+      });
     },
-    [appendMessage, t]
+    [tRoot]
   );
+
+  async function handleSend(text: string) {
+    if (streaming) {
+      return;
+    }
+    const history: InterviewerTurn[] = [
+      ...messages
+        .filter((message) => message.text.length > 0)
+        .map((message) => ({ role: message.role, content: message.text })),
+      { role: "candidate", content: text }
+    ];
+    pushMessage("candidate", text);
+    pushMessage("interviewer", "");
+    setStreaming(true);
+    try {
+      await streamInterviewerTurn(
+        {
+          questionKey,
+          questionTitle: t(`questions.${questionKey}.title`),
+          history
+        },
+        {
+          onDelta: (delta) => setMessages((current) => appendDelta(current, delta)),
+          onError: showErrorBubble
+        }
+      );
+    } catch {
+      showErrorBubble("AI_STREAM_FAILED");
+    } finally {
+      setStreaming(false);
+    }
+  }
 
   if (phase === "setup") {
     return (
@@ -113,7 +147,7 @@ export function InterviewSession() {
               <span
                 className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${DIFFICULTY_STYLES[key]}`}
               >
-                {t(`difficulty.${key === "urlShortener" ? "easy" : key === "rateLimiter" ? "medium" : "hard"}`)}
+                {t(`difficulty.${DIFFICULTY_BY_QUESTION[key]}`)}
               </span>
               <span className="mt-3 font-semibold text-slate-900">{t(`questions.${key}.title`)}</span>
               <span className="mt-2 text-sm text-slate-600">{t(`questions.${key}.description`)}</span>
@@ -149,6 +183,8 @@ export function InterviewSession() {
     );
   }
 
+  const lastMessageText = messages[messages.length - 1]?.text ?? "";
+  const waitingForFirstDelta = streaming && lastMessageText === "";
   const chatVisibleClass = mobileView === "chat" ? "block" : "hidden lg:block";
   const whiteboardVisibleClass = mobileView === "whiteboard" ? "block" : "hidden lg:block";
 
@@ -160,7 +196,7 @@ export function InterviewSession() {
           <span
             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${DIFFICULTY_STYLES[questionKey]}`}
           >
-            {t(`difficulty.${questionKey === "urlShortener" ? "easy" : questionKey === "rateLimiter" ? "medium" : "hard"}`)}
+            {t(`difficulty.${DIFFICULTY_BY_QUESTION[questionKey]}`)}
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -195,9 +231,11 @@ export function InterviewSession() {
       </div>
 
       <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}>
+        <section
+          className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}
+        >
           <div className="h-[62vh] min-h-[420px]">
-            <InterviewChat messages={messages} typing={typing} disabled={inputDisabled} onSend={handleSend} />
+            <InterviewChat messages={messages} typing={waitingForFirstDelta} disabled={streaming} onSend={handleSend} />
           </div>
         </section>
         <aside className={`overflow-hidden rounded-2xl ring-1 ring-slate-200 ${whiteboardVisibleClass}`}>

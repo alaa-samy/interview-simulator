@@ -39,3 +39,24 @@ The pipeline approach keeps language as data, not as audio side-effects:
 - The interviewer prompt instructs the model to mirror the candidate's language per message: a candidate answering in Arabic with English technical terms ("وإضافة Redis كـ caching layer") is answered in exactly the same style.
 - STT models handle Arabic-English code-switching far better when the transcript, not the audio, is the canonical record — and the transcript is also the input to the final evaluation.
 - RTL transcript rendering is already solved by the app's `dir`-aware layout.
+
+## Implementation status (Phase 2, text streaming)
+
+The pipeline is now live behind `POST /api/interview/chat`:
+
+- **`packages/shared/src/interview/interview.schemas.ts`** — the chat request contract (question key, title, turn history) shared by client and server, validated with zod on both sides.
+- **`apps/api/src/platform/ai/llm-client.ts`** — an OpenAI-compatible streaming client (SSE chunk parsing). It talks to whatever `AI_API_BASE_URL` points at.
+- **`apps/api/src/modules/interview/interview.service.ts`** — builds the interviewer system prompt (one short reply per turn, mirror the candidate's Arabic/English mix, challenge vague answers) and streams the next interviewer turn.
+- **`apps/api/src/modules/interview/interview.controller.ts`** — SSE endpoint: emits `delta` events while tokens arrive, then `done`; mid-stream failures emit an `error` event carrying an i18n key.
+- **`apps/web/src/lib/interview-stream.ts` + `interview-session.tsx`** — the interview page consumes the stream and renders the interviewer's reply token by token.
+
+Provider configuration (environment variables on the API):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AI_API_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible endpoint |
+| `AI_API_KEY` | — (required for live interviews; without it the endpoint returns `503 AI_NOT_CONFIGURED`) | Provider API key |
+| `AI_MODEL` | `openai/gpt-oss-120b` | Model id at the provider |
+| `AI_MAX_OUTPUT_TOKENS` | `700` | Cap per interviewer reply |
+
+Groq is the default because of its generous free tier (1,000 requests/day, ~300 tokens/s) and OpenAI-compatible API; switching to Gemini Flash or any other provider is a pure environment change. Conversation state lives on the client for now (the full history is sent with each turn); persisting sessions and transcripts in PostgreSQL is the next milestone.
