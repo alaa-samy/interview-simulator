@@ -5,6 +5,7 @@ import { AppError } from "./app-error.js";
 
 export function errorHandler(error: unknown, req: Request, res: Response, next: NextFunction): void {
   if (res.headersSent) {
+    console.error(`[${req.method} ${req.originalUrl}] error after response started:`, error);
     next(error);
     return;
   }
