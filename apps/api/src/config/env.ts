@@ -14,7 +14,11 @@ const envSchema = z.object({
   GUEST_IDENTIFIER_SALT: z
     .string()
     .min(8, "GUEST_IDENTIFIER_SALT must be at least 8 characters")
-    .default("local-development-guest-salt")
+    .default("local-development-guest-salt"),
+  AI_API_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
+  AI_API_KEY: z.string().optional().transform((value) => (value && value.trim().length > 0 ? value.trim() : undefined)),
+  AI_MODEL: z.string().min(1).default("openai/gpt-oss-120b"),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(700)
 });
 
 export const env = envSchema.parse(process.env);

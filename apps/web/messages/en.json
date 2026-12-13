@@ -181,7 +181,9 @@
     "GUEST_LIMIT_REACHED": "You have already used your free demo session.",
     "RATE_LIMITED": "Too many requests. Please try again in a minute.",
     "NOT_FOUND": "We couldn't find what you were looking for.",
-    "INTERNAL_ERROR": "Something went wrong on our side. Please try again."
+    "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
+    "AI_NOT_CONFIGURED": "The AI interviewer is not configured on the server yet. Set AI_API_KEY to enable live interviews.",
+    "AI_STREAM_FAILED": "The AI interviewer could not be reached. Please try again in a moment."
   },
   "authErrors": {
     "nameMinLength": "Name must be at least 2 characters.",
@@ -197,7 +199,7 @@
   },
   "interview": {
     "back": "Back to dashboard",
-    "previewNote": "Preview build — the interviewer's replies are scripted placeholders until the AI engine is connected. Voice and the live whiteboard are on the way.",
+    "previewNote": "Live AI interviewer — replies stream in real time from the configured provider (Groq by default). Any OpenAI-compatible provider works.",
     "setup": {
       "title": "Start a new interview",
       "subtitle": "Choose a system design problem to practice. More question packs are on the way."
@@ -241,14 +243,6 @@
       "rateLimiter": "We need a rate limiter for a public API. How would you design it? Start by clarifying the requirements.",
       "newsFeed": "Design the home timeline for a social app with millions of users. Where do you start?"
     },
-    "followUps": [
-      "Good. Before we go deeper — what are the non-functional requirements here? Think scale, latency, and availability.",
-      "Interesting choice. Can you walk me through the data model that supports that?",
-      "How does this behave at 10x the traffic? Do we have any single points of failure?",
-      "You just made a trade-off — can you name what you gave up and why?",
-      "Last one: how would you monitor this in production, and which metric would page you first?"
-    ],
-    "wrapUp": "Great work — we're out of time for this session. A full evaluation report will be available in the next phase.",
     "ended": {
       "title": "Session ended",
       "description": "This preview ends here. Evaluation, transcripts, and saved history are coming in the next phase.",
