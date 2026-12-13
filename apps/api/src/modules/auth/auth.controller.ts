@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { loginSchema, registerSchema } from "@interview-simulator/shared";
+import { SESSION_COOKIE_NAME, loginSchema, registerSchema } from "@interview-simulator/shared";
 import { asyncHandler } from "../../platform/http/async-handler.js";
 import { destroySession, regenerateSession } from "../../platform/session/session-promises.js";
 import * as authService from "./auth.service.js";
@@ -22,6 +22,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
   await destroySession(req);
+  res.clearCookie(SESSION_COOKIE_NAME);
   res.status(204).send();
 });
 
