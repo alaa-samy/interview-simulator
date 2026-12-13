@@ -15,7 +15,8 @@ type QuestionKey = (typeof QUESTION_KEYS)[number];
 
 type Phase = "setup" | "ready" | "active" | "ended";
 
-const SILENCE_SEND_MS = 1600;
+const SILENCE_SEND_MS = 2200;
+const INTERIM_WAIT_MS = 1200;
 const SENTENCE_END = new Set([".", "!", "?", "؟", "…", "؛"]);
 
 const DIFFICULTY_STYLES: Record<QuestionKey, string> = {
@@ -68,10 +69,12 @@ export function InterviewSession() {
     toggleVoice,
     listening,
     interimText,
+    interimRef,
     startListening,
     stopListening,
     speak,
     stopSpeaking,
+    waitUntilSpeechDone,
     requestMicPermission
   } = useSpeech(locale);
 
@@ -87,6 +90,7 @@ export function InterviewSession() {
   const answerRef = useRef("");
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveRef = useRef(false);
+  const micDesiredRef = useRef(false);
   const streamingRef = useRef(false);
   const voiceRef = useRef(false);
   const sendRef = useRef<(text: string) => Promise<void>>(async () => {});
@@ -106,6 +110,7 @@ export function InterviewSession() {
   useEffect(() => {
     if (phase === "ended") {
       liveRef.current = false;
+      micDesiredRef.current = false;
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -129,6 +134,10 @@ export function InterviewSession() {
   }, []);
 
   const submitDraft = useCallback(() => {
+    if (interimRef.current.trim().length > 0) {
+      silenceTimerRef.current = setTimeout(submitDraft, INTERIM_WAIT_MS);
+      return;
+    }
     if (silenceTimerRef.current) {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
@@ -139,7 +148,7 @@ export function InterviewSession() {
     }
     answerRef.current = "";
     void sendRef.current(text);
-  }, []);
+  }, [interimRef]);
 
   const handleMicFinal = useCallback(
     (text: string) => {
@@ -178,6 +187,7 @@ export function InterviewSession() {
       return;
     }
     liveRef.current = true;
+    micDesiredRef.current = sttSupported;
     enableVoice();
     if (sttSupported) {
       startListening({ onFinal: handleMicFinal, onError: handleMicError });
@@ -258,8 +268,12 @@ export function InterviewSession() {
         speak(pending);
       }
       pending = "";
-      if (liveRef.current && sttSupported) {
-        startListening({ onFinal: handleMicFinal, onError: handleMicError });
+      if (liveRef.current && micDesiredRef.current && sttSupported) {
+        void waitUntilSpeechDone().then(() => {
+          if (liveRef.current && micDesiredRef.current) {
+            startListening({ onFinal: handleMicFinal, onError: handleMicError });
+          }
+        });
       }
     }
   }
@@ -270,6 +284,7 @@ export function InterviewSession() {
 
   function handleToggleMic() {
     if (listening) {
+      micDesiredRef.current = false;
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -277,6 +292,8 @@ export function InterviewSession() {
       stopListening();
       return;
     }
+    micDesiredRef.current = true;
+    stopSpeaking();
     startListening({ onFinal: handleMicFinal, onError: handleMicError });
   }
 
@@ -418,7 +435,7 @@ export function InterviewSession() {
         ))}
       </div>
 
-      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
         <section
           className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}
         >

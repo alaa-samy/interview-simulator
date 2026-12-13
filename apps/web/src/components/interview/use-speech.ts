@@ -56,6 +56,7 @@ export function useSpeech(locale: string) {
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const handlersRef = useRef<StartListeningHandlers | null>(null);
+  const interimRef = useRef("");
   const desiredRef = useRef(false);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<SpeechSynthesisUtterance[]>([]);
@@ -118,6 +119,12 @@ export function useSpeech(locale: string) {
     [playNext]
   );
 
+  const waitUntilSpeechDone = useCallback(async () => {
+    while (playingRef.current) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }, []);
+
   const enableVoice = useCallback(() => {
     setVoiceEnabled(true);
   }, []);
@@ -154,7 +161,6 @@ export function useSpeech(locale: string) {
     if (!Recognition) {
       return;
     }
-    stopSpeaking();
     handlersRef.current = handlers;
     desiredRef.current = true;
     const recognition = new Recognition();
@@ -175,11 +181,13 @@ export function useSpeech(locale: string) {
           interim += transcript;
         }
       }
+      interimRef.current = interim;
       setInterimText(interim);
     };
     recognition.onerror = (event) => {
       if (PERMANENT_STT_ERRORS.has(event.error)) {
         desiredRef.current = false;
+        interimRef.current = "";
         setInterimText("");
         handlersRef.current?.onError?.(event.error);
       }
@@ -187,6 +195,7 @@ export function useSpeech(locale: string) {
     recognition.onend = () => {
       recognitionRef.current = null;
       setListening(false);
+      interimRef.current = "";
       setInterimText("");
       if (desiredRef.current) {
         restartTimerRef.current = setTimeout(() => {
@@ -222,10 +231,12 @@ export function useSpeech(locale: string) {
     toggleVoice,
     listening,
     interimText,
+    interimRef,
     startListening,
     stopListening,
     speak,
     stopSpeaking,
+    waitUntilSpeechDone,
     requestMicPermission
   };
 }
