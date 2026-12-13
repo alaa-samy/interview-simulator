@@ -16,6 +16,10 @@ type SpeechRecognitionEventLike = {
   results: { length: number; [index: number]: SpeechRecognitionResultLike };
 };
 
+type SpeechRecognitionErrorEventLike = {
+  error: string;
+};
+
 type SpeechRecognitionLike = {
   lang: string;
   continuous: boolean;
@@ -24,7 +28,7 @@ type SpeechRecognitionLike = {
   stop: () => void;
   abort: () => void;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
 };
 
@@ -35,7 +39,14 @@ type SpeechEnabledWindow = Window & {
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
 };
 
+type StartListeningHandlers = {
+  onFinal: (text: string) => void;
+  onError?: (code: string) => void;
+};
+
 const ARABIC_PATTERN = /[\u0600-\u06FF]/;
+const PERMANENT_STT_ERRORS = new Set(["not-allowed", "service-not-allowed"]);
+const RESTART_DELAY_MS = 300;
 
 export function useSpeech(locale: string) {
   const [sttSupported, setSttSupported] = useState(false);
@@ -44,6 +55,9 @@ export function useSpeech(locale: string) {
   const [interimText, setInterimText] = useState("");
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const handlersRef = useRef<StartListeningHandlers | null>(null);
+  const desiredRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<SpeechSynthesisUtterance[]>([]);
   const playingRef = useRef(false);
 
@@ -52,6 +66,10 @@ export function useSpeech(locale: string) {
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     setSttSupported(Boolean(Recognition));
     return () => {
+      desiredRef.current = false;
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current);
+      }
       recognitionRef.current?.abort();
       recognitionRef.current = null;
       if ("speechSynthesis" in window) {
@@ -117,9 +135,72 @@ export function useSpeech(locale: string) {
     });
   }, []);
 
-  const stopListening = useCallback(() => {
+  function stopListening() {
+    desiredRef.current = false;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    handlersRef.current = null;
     recognitionRef.current?.stop();
-  }, []);
+  }
+
+  function startListening(handlers: StartListeningHandlers) {
+    if (recognitionRef.current) {
+      return;
+    }
+    const speechWindow = window as SpeechEnabledWindow;
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      return;
+    }
+    stopSpeaking();
+    handlersRef.current = handlers;
+    desiredRef.current = true;
+    const recognition = new Recognition();
+    recognition.lang = locale === "ar" ? "ar-EG" : "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const transcript = result[0].transcript;
+        if (result.isFinal) {
+          const finalText = transcript.trim();
+          if (finalText.length > 0) {
+            handlersRef.current?.onFinal(finalText);
+          }
+        } else {
+          interim += transcript;
+        }
+      }
+      setInterimText(interim);
+    };
+    recognition.onerror = (event) => {
+      if (PERMANENT_STT_ERRORS.has(event.error)) {
+        desiredRef.current = false;
+        setInterimText("");
+        handlersRef.current?.onError?.(event.error);
+      }
+    };
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      setListening(false);
+      setInterimText("");
+      if (desiredRef.current) {
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null;
+          if (desiredRef.current && !recognitionRef.current && handlersRef.current) {
+            startListening(handlersRef.current);
+          }
+        }, RESTART_DELAY_MS);
+      }
+    };
+    recognitionRef.current = recognition;
+    recognition.start();
+    setListening(true);
+  }
 
   const requestMicPermission = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -133,50 +214,6 @@ export function useSpeech(locale: string) {
       return false;
     }
   }, []);
-
-  const startListening = useCallback(
-    (handlers: { onFinal: (text: string) => void }) => {
-      const speechWindow = window as SpeechEnabledWindow;
-      const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-      if (!Recognition) {
-        return;
-      }
-      stopSpeaking();
-      const recognition = new Recognition();
-      recognition.lang = locale === "ar" ? "ar-EG" : "en-US";
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.onresult = (event) => {
-        let interim = "";
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const result = event.results[i];
-          const transcript = result[0].transcript;
-          if (result.isFinal) {
-            const finalText = transcript.trim();
-            if (finalText.length > 0) {
-              handlers.onFinal(finalText);
-            }
-          } else {
-            interim += transcript;
-          }
-        }
-        setInterimText(interim);
-      };
-      recognition.onerror = () => {
-        setListening(false);
-        setInterimText("");
-      };
-      recognition.onend = () => {
-        recognitionRef.current = null;
-        setListening(false);
-        setInterimText("");
-      };
-      recognitionRef.current = recognition;
-      recognition.start();
-      setListening(true);
-    },
-    [locale, stopSpeaking]
-  );
 
   return {
     sttSupported,

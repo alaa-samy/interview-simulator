@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
-import type { FormEvent } from "react";
 
 export type ChatMessage = {
   id: number;
@@ -14,9 +13,6 @@ type Props = {
   messages: ChatMessage[];
   typing: boolean;
   disabled: boolean;
-  draft: string;
-  onDraftChange: (text: string) => void;
-  onSend: (text: string) => void;
   micSupported: boolean;
   listening: boolean;
   interimText: string;
@@ -27,7 +23,7 @@ type Props = {
 
 function MicIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-6 w-6" aria-hidden>
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -53,25 +49,10 @@ function SpeakerIcon({ enabled }: { enabled: boolean }) {
   );
 }
 
-function SendIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"
-      />
-    </svg>
-  );
-}
-
 export function InterviewChat({
   messages,
   typing,
   disabled,
-  draft,
-  onDraftChange,
-  onSend,
   micSupported,
   listening,
   interimText,
@@ -85,15 +66,6 @@ export function InterviewChat({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [messages.length, typing]);
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text || disabled) {
-      return;
-    }
-    onSend(text);
-  }
 
   const micTitle = !micSupported ? t("micUnsupported") : listening ? t("micStop") : t("micStart");
 
@@ -121,63 +93,59 @@ export function InterviewChat({
         {typing && <p className="text-xs text-slate-500">{t("typing")}</p>}
         <div ref={bottomRef} />
       </div>
-      <form onSubmit={handleSubmit} className="border-t border-slate-200 bg-white p-3 sm:p-4">
-        <div className="flex items-end gap-2">
-          <label className="sr-only" htmlFor="interview-answer">
-            {t("inputLabel")}
-          </label>
-          <textarea
-            id="interview-answer"
-            value={draft}
-            onChange={(event) => onDraftChange(event.target.value)}
-            placeholder={listening ? t("listening") : t("placeholder")}
-            rows={2}
-            disabled={disabled}
-            className="min-h-0 flex-1 resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-50"
-          />
-          <button
-            type="button"
-            onClick={onToggleMic}
-            disabled={!micSupported || disabled}
-            title={micTitle}
-            aria-label={micTitle}
-            aria-pressed={listening}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition ${
-              listening
-                ? "bg-rose-50 text-rose-600 ring-rose-300 hover:bg-rose-100"
-                : "text-slate-500 ring-slate-200 hover:bg-slate-50 hover:text-slate-700 disabled:pointer-events-none disabled:text-slate-300"
-            }`}
-          >
-            <MicIcon />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleVoice}
-            title={voiceEnabled ? t("voiceOn") : t("voiceOff")}
-            aria-label={voiceEnabled ? t("voiceOn") : t("voiceOff")}
-            aria-pressed={voiceEnabled}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition ${
-              voiceEnabled
-                ? "bg-indigo-50 text-indigo-600 ring-indigo-300 hover:bg-indigo-100"
-                : "text-slate-500 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
-            }`}
-          >
-            <SpeakerIcon enabled={voiceEnabled} />
-          </button>
-          <button
-            type="submit"
-            disabled={disabled || draft.trim().length === 0}
-            aria-label={t("send")}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-lg bg-indigo-600 px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:pointer-events-none disabled:opacity-60"
-          >
-            <SendIcon />
-            <span className="hidden sm:inline">{t("send")}</span>
-          </button>
-        </div>
-        {listening && interimText.trim().length > 0 && (
-          <p className="mt-2 truncate text-xs italic text-slate-500">{interimText}</p>
+      <div className="border-t border-slate-200 bg-white p-3 sm:p-4">
+        {listening && (
+          <div className="mb-3 flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
+            </span>
+            <span className="text-sm font-medium text-rose-600">{t("listening")}</span>
+          </div>
         )}
-      </form>
+        {listening && interimText.trim().length > 0 && (
+          <p className="mb-3 truncate text-xs italic text-slate-500">{interimText}</p>
+        )}
+        <div className="flex items-center justify-center gap-6">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleMic}
+              disabled={!micSupported || disabled}
+              title={micTitle}
+              aria-label={micTitle}
+              aria-pressed={listening}
+              className={`flex h-12 w-12 items-center justify-center rounded-full shadow-sm transition ${
+                listening
+                  ? "animate-pulse bg-rose-500 text-white hover:bg-rose-600"
+                  : "bg-indigo-600 text-white hover:bg-indigo-500 disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-400"
+              }`}
+            >
+              <MicIcon />
+            </button>
+            <span className="text-xs font-medium text-slate-600">
+              {!micSupported ? t("micUnsupported") : listening ? t("micStop") : t("micStart")}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleVoice}
+              title={voiceEnabled ? t("voiceOn") : t("voiceOff")}
+              aria-label={voiceEnabled ? t("voiceOn") : t("voiceOff")}
+              aria-pressed={voiceEnabled}
+              className={`flex h-10 w-10 items-center justify-center rounded-full ring-1 ring-inset transition ${
+                voiceEnabled
+                  ? "bg-indigo-50 text-indigo-600 ring-indigo-300 hover:bg-indigo-100"
+                  : "text-slate-500 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
+              }`}
+            >
+              <SpeakerIcon enabled={voiceEnabled} />
+            </button>
+            <span className="text-xs font-medium text-slate-600">{voiceEnabled ? t("voiceOn") : t("voiceOff")}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

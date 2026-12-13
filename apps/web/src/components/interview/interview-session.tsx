@@ -79,16 +79,14 @@ export function InterviewSession() {
   const [questionKey, setQuestionKey] = useState<QuestionKey>("urlShortener");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
-  const [draft, setDraft] = useState("");
   const [micDenied, setMicDenied] = useState(false);
   const [mobileView, setMobileView] = useState<"chat" | "whiteboard">("chat");
   const [elapsed, setElapsed] = useState(0);
 
   const nextMessageId = useRef(1);
-  const draftRef = useRef("");
+  const answerRef = useRef("");
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveRef = useRef(false);
-  const micDesiredRef = useRef(false);
   const streamingRef = useRef(false);
   const voiceRef = useRef(false);
   const sendRef = useRef<(text: string) => Promise<void>>(async () => {});
@@ -108,7 +106,6 @@ export function InterviewSession() {
   useEffect(() => {
     if (phase === "ended") {
       liveRef.current = false;
-      micDesiredRef.current = false;
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -127,11 +124,6 @@ export function InterviewSession() {
     []
   );
 
-  const updateDraft = useCallback((text: string) => {
-    draftRef.current = text;
-    setDraft(text);
-  }, []);
-
   const pushMessage = useCallback((role: ChatMessage["role"], text: string) => {
     setMessages((current) => [...current, { id: nextMessageId.current++, role, text }]);
   }, []);
@@ -141,25 +133,29 @@ export function InterviewSession() {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
-    const text = draftRef.current.trim();
+    const text = answerRef.current.trim();
     if (text.length === 0 || streamingRef.current) {
       return;
     }
-    updateDraft("");
+    answerRef.current = "";
     void sendRef.current(text);
-  }, [updateDraft]);
+  }, []);
 
   const handleMicFinal = useCallback(
     (text: string) => {
-      const current = draftRef.current.trim();
-      updateDraft(current.length > 0 ? `${current} ${text}` : text);
+      const current = answerRef.current.trim();
+      answerRef.current = current.length > 0 ? `${current} ${text}` : text;
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
       }
       silenceTimerRef.current = setTimeout(submitDraft, SILENCE_SEND_MS);
     },
-    [submitDraft, updateDraft]
+    [submitDraft]
   );
+
+  const handleMicError = useCallback(() => {
+    setMicDenied(true);
+  }, []);
 
   const startInterview = useCallback(
     (key: QuestionKey) => {
@@ -182,13 +178,12 @@ export function InterviewSession() {
       return;
     }
     liveRef.current = true;
-    micDesiredRef.current = sttSupported;
     enableVoice();
     if (sttSupported) {
-      startListening({ onFinal: handleMicFinal });
+      startListening({ onFinal: handleMicFinal, onError: handleMicError });
     }
     setPhase("active");
-  }, [enableVoice, handleMicFinal, requestMicPermission, startListening, sttSupported]);
+  }, [enableVoice, handleMicError, handleMicFinal, requestMicPermission, startListening, sttSupported]);
 
   const showErrorBubble = useCallback(
     (code: string) => {
@@ -219,7 +214,7 @@ export function InterviewSession() {
     }
     stopListening();
     stopSpeaking();
-    updateDraft("");
+    answerRef.current = "";
     const history: InterviewerTurn[] = [
       ...messages
         .filter((message) => message.text.length > 0)
@@ -263,8 +258,8 @@ export function InterviewSession() {
         speak(pending);
       }
       pending = "";
-      if (liveRef.current && micDesiredRef.current && sttSupported) {
-        startListening({ onFinal: handleMicFinal });
+      if (liveRef.current && sttSupported) {
+        startListening({ onFinal: handleMicFinal, onError: handleMicError });
       }
     }
   }
@@ -275,7 +270,6 @@ export function InterviewSession() {
 
   function handleToggleMic() {
     if (listening) {
-      micDesiredRef.current = false;
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -283,8 +277,7 @@ export function InterviewSession() {
       stopListening();
       return;
     }
-    micDesiredRef.current = true;
-    startListening({ onFinal: handleMicFinal });
+    startListening({ onFinal: handleMicFinal, onError: handleMicError });
   }
 
   if (phase === "setup") {
@@ -429,14 +422,14 @@ export function InterviewSession() {
         <section
           className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}
         >
-          <div className="h-[62vh] min-h-[420px]">
+          {micDenied && (
+            <p className="border-b border-rose-100 bg-rose-50 p-3 text-sm text-rose-700">{t("ready.micDenied")}</p>
+          )}
+          <div className="min-h-0 flex-1">
             <InterviewChat
               messages={messages}
               typing={waitingForFirstDelta}
               disabled={streaming}
-              draft={draft}
-              onDraftChange={updateDraft}
-              onSend={handleSend}
               micSupported={sttSupported}
               listening={listening}
               interimText={interimText}

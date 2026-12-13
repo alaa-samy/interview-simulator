@@ -231,9 +231,6 @@
     "chat": {
       "interviewerLabel": "Interviewer",
       "youLabel": "You",
-      "inputLabel": "Your answer",
-      "placeholder": "Type your answer — Arabic, English, or a mix…",
-      "send": "Send",
       "typing": "The interviewer is typing…",
       "voiceOn": "Interviewer voice is on — click to mute",
       "voiceOff": "Interviewer voice is off — click to hear replies",
@@ -267,7 +264,7 @@
     "ready": {
       "title": "Live voice interview",
       "description": "Your microphone stays on for the whole session — answer out loud and the interviewer replies by voice, like a real interview.",
-      "autoSend": "When you pause, your answer is sent automatically — just keep talking. You can still type if the mic mishears you.",
+      "autoSend": "When you pause, your answer is sent automatically — just keep talking.",
       "start": "Enable mic & start",
       "back": "Back",
       "micDenied": "Microphone permission was blocked — allow it in your browser settings and try again.",
