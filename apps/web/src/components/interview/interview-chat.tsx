@@ -138,7 +138,7 @@ export function InterviewChat({
           <button
             type="button"
             onClick={onToggleMic}
-            disabled={!micSupported}
+            disabled={!micSupported || disabled}
             title={micTitle}
             aria-label={micTitle}
             aria-pressed={listening}

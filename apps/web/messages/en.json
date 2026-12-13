@@ -263,6 +263,15 @@
         "text": "Text",
         "clear": "Clear"
       }
+    },
+    "ready": {
+      "title": "Live voice interview",
+      "description": "Your microphone stays on for the whole session — answer out loud and the interviewer replies by voice, like a real interview.",
+      "autoSend": "When you pause, your answer is sent automatically — just keep talking. You can still type if the mic mishears you.",
+      "start": "Enable mic & start",
+      "back": "Back",
+      "micDenied": "Microphone permission was blocked — allow it in your browser settings and try again.",
+      "micUnsupported": "Voice input needs Chrome, Edge, or Safari — you can join and type your answers instead."
     }
   }
 }

@@ -13,7 +13,10 @@ const QUESTION_KEYS = ["urlShortener", "rateLimiter", "newsFeed"] as const;
 
 type QuestionKey = (typeof QUESTION_KEYS)[number];
 
-type Phase = "setup" | "active" | "ended";
+type Phase = "setup" | "ready" | "active" | "ended";
+
+const SILENCE_SEND_MS = 1600;
+const SENTENCE_END = new Set([".", "!", "?", "؟", "…", "؛"]);
 
 const DIFFICULTY_STYLES: Record<QuestionKey, string> = {
   urlShortener: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -45,6 +48,15 @@ function appendDelta(messages: ChatMessage[], delta: string): ChatMessage[] {
   return next;
 }
 
+function lastSentenceEnd(buffer: string): number {
+  for (let i = buffer.length - 1; i >= 0; i -= 1) {
+    if (SENTENCE_END.has(buffer[i]) && (i === buffer.length - 1 || buffer[i + 1] === " " || buffer[i + 1] === "\n")) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 export function InterviewSession() {
   const t = useTranslations("interview");
   const tRoot = useTranslations();
@@ -52,23 +64,38 @@ export function InterviewSession() {
   const {
     sttSupported,
     voiceEnabled,
+    enableVoice,
     toggleVoice,
     listening,
     interimText,
     startListening,
     stopListening,
     speak,
-    stopSpeaking
+    stopSpeaking,
+    requestMicPermission
   } = useSpeech(locale);
+
   const [phase, setPhase] = useState<Phase>("setup");
   const [questionKey, setQuestionKey] = useState<QuestionKey>("urlShortener");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [draft, setDraft] = useState("");
+  const [micDenied, setMicDenied] = useState(false);
   const [mobileView, setMobileView] = useState<"chat" | "whiteboard">("chat");
   const [elapsed, setElapsed] = useState(0);
 
   const nextMessageId = useRef(1);
+  const draftRef = useRef("");
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveRef = useRef(false);
+  const micDesiredRef = useRef(false);
+  const streamingRef = useRef(false);
+  const voiceRef = useRef(false);
+  const sendRef = useRef<(text: string) => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    voiceRef.current = voiceEnabled;
+  }, [voiceEnabled]);
 
   useEffect(() => {
     if (phase !== "active") {
@@ -78,21 +105,90 @@ export function InterviewSession() {
     return () => clearInterval(interval);
   }, [phase]);
 
+  useEffect(() => {
+    if (phase === "ended") {
+      liveRef.current = false;
+      micDesiredRef.current = false;
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      stopListening();
+      stopSpeaking();
+    }
+  }, [phase, stopListening, stopSpeaking]);
+
+  useEffect(
+    () => () => {
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const updateDraft = useCallback((text: string) => {
+    draftRef.current = text;
+    setDraft(text);
+  }, []);
+
   const pushMessage = useCallback((role: ChatMessage["role"], text: string) => {
     setMessages((current) => [...current, { id: nextMessageId.current++, role, text }]);
   }, []);
+
+  const submitDraft = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    const text = draftRef.current.trim();
+    if (text.length === 0 || streamingRef.current) {
+      return;
+    }
+    updateDraft("");
+    void sendRef.current(text);
+  }, [updateDraft]);
+
+  const handleMicFinal = useCallback(
+    (text: string) => {
+      const current = draftRef.current.trim();
+      updateDraft(current.length > 0 ? `${current} ${text}` : text);
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+      }
+      silenceTimerRef.current = setTimeout(submitDraft, SILENCE_SEND_MS);
+    },
+    [submitDraft, updateDraft]
+  );
 
   const startInterview = useCallback(
     (key: QuestionKey) => {
       setQuestionKey(key);
       setMessages([{ id: nextMessageId.current++, role: "interviewer", text: t(`openings.${key}`) }]);
+      streamingRef.current = false;
       setStreaming(false);
+      setMicDenied(false);
       setElapsed(0);
       setMobileView("chat");
-      setPhase("active");
+      setPhase("ready");
     },
     [t]
   );
+
+  const beginLive = useCallback(async () => {
+    const granted = sttSupported ? await requestMicPermission() : false;
+    if (sttSupported && !granted) {
+      setMicDenied(true);
+      return;
+    }
+    liveRef.current = true;
+    micDesiredRef.current = sttSupported;
+    enableVoice();
+    if (sttSupported) {
+      startListening({ onFinal: handleMicFinal });
+    }
+    setPhase("active");
+  }, [enableVoice, handleMicFinal, requestMicPermission, startListening, sttSupported]);
 
   const showErrorBubble = useCallback(
     (code: string) => {
@@ -114,12 +210,16 @@ export function InterviewSession() {
   );
 
   async function handleSend(text: string) {
-    if (streaming) {
+    if (streamingRef.current) {
       return;
+    }
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
     stopListening();
     stopSpeaking();
-    setDraft("");
+    updateDraft("");
     const history: InterviewerTurn[] = [
       ...messages
         .filter((message) => message.text.length > 0)
@@ -128,8 +228,9 @@ export function InterviewSession() {
     ];
     pushMessage("candidate", text);
     pushMessage("interviewer", "");
+    streamingRef.current = true;
     setStreaming(true);
-    let replyText = "";
+    let pending = "";
     try {
       await streamInterviewerTurn(
         {
@@ -139,8 +240,16 @@ export function InterviewSession() {
         },
         {
           onDelta: (delta) => {
-            replyText += delta;
             setMessages((current) => appendDelta(current, delta));
+            pending += delta;
+            const end = lastSentenceEnd(pending);
+            if (end >= 0) {
+              const chunk = pending.slice(0, end + 1);
+              pending = pending.slice(end + 1);
+              if (voiceRef.current) {
+                speak(chunk);
+              }
+            }
           },
           onError: showErrorBubble
         }
@@ -148,21 +257,34 @@ export function InterviewSession() {
     } catch {
       showErrorBubble("AI_STREAM_FAILED");
     } finally {
+      streamingRef.current = false;
       setStreaming(false);
-      if (replyText.trim().length > 0 && voiceEnabled) {
-        speak(replyText);
+      if (pending.trim().length > 0 && voiceRef.current) {
+        speak(pending);
+      }
+      pending = "";
+      if (liveRef.current && micDesiredRef.current && sttSupported) {
+        startListening({ onFinal: handleMicFinal });
       }
     }
   }
 
+  useEffect(() => {
+    sendRef.current = handleSend;
+  });
+
   function handleToggleMic() {
     if (listening) {
+      micDesiredRef.current = false;
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
       stopListening();
       return;
     }
-    startListening({
-      onFinal: (text) => setDraft((current) => (current.trim().length > 0 ? `${current} ${text}` : text))
-    });
+    micDesiredRef.current = true;
+    startListening({ onFinal: handleMicFinal });
   }
 
   if (phase === "setup") {
@@ -189,6 +311,45 @@ export function InterviewSession() {
           ))}
         </div>
         <p className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-500 ring-1 ring-slate-200">{t("previewNote")}</p>
+      </div>
+    );
+  }
+
+  if (phase === "ready") {
+    return (
+      <div className="mx-auto w-full max-w-xl rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+        <h1 className="text-2xl font-bold text-slate-900">{t(`questions.${questionKey}.title`)}</h1>
+        <h2 className="mt-6 text-lg font-semibold text-slate-900">{t("ready.title")}</h2>
+        <p className="mt-2 text-slate-600">{t("ready.description")}</p>
+        <p className="mt-4 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-700 ring-1 ring-indigo-100">
+          {t("ready.autoSend")}
+        </p>
+        {!sttSupported && (
+          <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-700 ring-1 ring-amber-100">
+            {t("ready.micUnsupported")}
+          </p>
+        )}
+        {micDenied && (
+          <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-100">
+            {t("ready.micDenied")}
+          </p>
+        )}
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => void beginLive()}
+            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+          >
+            {t("ready.start")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPhase("setup")}
+            className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50"
+          >
+            {t("ready.back")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -274,7 +435,7 @@ export function InterviewSession() {
               typing={waitingForFirstDelta}
               disabled={streaming}
               draft={draft}
-              onDraftChange={setDraft}
+              onDraftChange={updateDraft}
               onSend={handleSend}
               micSupported={sttSupported}
               listening={listening}

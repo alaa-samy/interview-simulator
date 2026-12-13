@@ -44,7 +44,8 @@ export function useSpeech(locale: string) {
   const [interimText, setInterimText] = useState("");
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const interimRef = useRef("");
+  const queueRef = useRef<SpeechSynthesisUtterance[]>([]);
+  const playingRef = useRef(false);
 
   useEffect(() => {
     const speechWindow = window as SpeechEnabledWindow;
@@ -59,24 +60,78 @@ export function useSpeech(locale: string) {
     };
   }, []);
 
+  const playNext = useCallback(() => {
+    if (!("speechSynthesis" in window)) {
+      playingRef.current = false;
+      return;
+    }
+    const utterance = queueRef.current.shift();
+    if (!utterance) {
+      playingRef.current = false;
+      return;
+    }
+    playingRef.current = true;
+    const advance = () => playNext();
+    utterance.onend = advance;
+    utterance.onerror = advance;
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
   const stopSpeaking = useCallback(() => {
+    queueRef.current = [];
+    playingRef.current = false;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
   }, []);
 
-  const speak = useCallback((text: string) => {
-    if (!("speechSynthesis" in window) || text.trim().length === 0) {
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = ARABIC_PATTERN.test(text) ? "ar" : "en-US";
-    window.speechSynthesis.speak(utterance);
+  const speak = useCallback(
+    (text: string) => {
+      if (!("speechSynthesis" in window) || text.trim().length === 0) {
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = ARABIC_PATTERN.test(text) ? "ar" : "en-US";
+      queueRef.current.push(utterance);
+      if (!playingRef.current) {
+        playNext();
+      }
+    },
+    [playNext]
+  );
+
+  const enableVoice = useCallback(() => {
+    setVoiceEnabled(true);
+  }, []);
+
+  const toggleVoice = useCallback(() => {
+    setVoiceEnabled((enabled) => {
+      if (enabled) {
+        queueRef.current = [];
+        playingRef.current = false;
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      }
+      return !enabled;
+    });
   }, []);
 
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
+  }, []);
+
+  const requestMicPermission = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return false;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const startListening = useCallback(
@@ -105,18 +160,15 @@ export function useSpeech(locale: string) {
             interim += transcript;
           }
         }
-        interimRef.current = interim;
         setInterimText(interim);
       };
       recognition.onerror = () => {
         setListening(false);
-        interimRef.current = "";
         setInterimText("");
       };
       recognition.onend = () => {
         recognitionRef.current = null;
         setListening(false);
-        interimRef.current = "";
         setInterimText("");
       };
       recognitionRef.current = recognition;
@@ -126,24 +178,17 @@ export function useSpeech(locale: string) {
     [locale, stopSpeaking]
   );
 
-  const toggleVoice = useCallback(() => {
-    setVoiceEnabled((enabled) => {
-      if (enabled) {
-        stopSpeaking();
-      }
-      return !enabled;
-    });
-  }, [stopSpeaking]);
-
   return {
     sttSupported,
     voiceEnabled,
+    enableVoice,
     toggleVoice,
     listening,
     interimText,
     startListening,
     stopListening,
     speak,
-    stopSpeaking
+    stopSpeaking,
+    requestMicPermission
   };
 }
