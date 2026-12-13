@@ -1,4 +1,4 @@
-import { Prisma, type UserSession } from "@prisma/client";
+import { type Prisma, type UserSession } from "@prisma/client";
 import { Store, type SessionData } from "express-session";
 import { env } from "../../config/env.js";
 import { prisma } from "../db/prisma.js";
@@ -44,15 +44,9 @@ export class PrismaSessionStore extends Store {
 
   destroy(sid: string, callback?: DoneCallback): void {
     prisma.userSession
-      .delete({ where: { id: sid } })
+      .deleteMany({ where: { id: sid } })
       .then(() => callback?.())
-      .catch((error: unknown) => {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-          callback?.();
-          return;
-        }
-        callback?.(error);
-      });
+      .catch((error: unknown) => callback?.(error));
   }
 
   touch(sid: string, sessionData: SessionData, callback?: DoneCallback): void {
