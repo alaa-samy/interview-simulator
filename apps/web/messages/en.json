@@ -234,9 +234,13 @@
       "inputLabel": "Your answer",
       "placeholder": "Type your answer — Arabic, English, or a mix…",
       "send": "Send",
-      "micLabel": "Voice mode",
-      "micComingSoon": "Voice mode is coming soon",
-      "typing": "The interviewer is typing…"
+      "typing": "The interviewer is typing…",
+      "voiceOn": "Interviewer voice is on — click to mute",
+      "voiceOff": "Interviewer voice is off — click to hear replies",
+      "micStart": "Speak your answer",
+      "micStop": "Stop voice input",
+      "micUnsupported": "Voice input is not supported in this browser — try Chrome or Edge",
+      "listening": "Listening…"
     },
     "openings": {
       "urlShortener": "Let's design a URL shortener like bit.ly. Walk me through your approach — start with the requirements you would ask about.",

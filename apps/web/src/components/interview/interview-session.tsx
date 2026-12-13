@@ -1,11 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InterviewerTurn } from "@interview-simulator/shared";
 import { Link } from "@/i18n/navigation";
 import { streamInterviewerTurn } from "@/lib/interview-stream";
 import { InterviewChat, type ChatMessage } from "./interview-chat";
+import { useSpeech } from "./use-speech";
 import { WhiteboardPanel } from "./whiteboard-panel";
 
 const QUESTION_KEYS = ["urlShortener", "rateLimiter", "newsFeed"] as const;
@@ -47,10 +48,23 @@ function appendDelta(messages: ChatMessage[], delta: string): ChatMessage[] {
 export function InterviewSession() {
   const t = useTranslations("interview");
   const tRoot = useTranslations();
+  const locale = useLocale();
+  const {
+    sttSupported,
+    voiceEnabled,
+    toggleVoice,
+    listening,
+    interimText,
+    startListening,
+    stopListening,
+    speak,
+    stopSpeaking
+  } = useSpeech(locale);
   const [phase, setPhase] = useState<Phase>("setup");
   const [questionKey, setQuestionKey] = useState<QuestionKey>("urlShortener");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [draft, setDraft] = useState("");
   const [mobileView, setMobileView] = useState<"chat" | "whiteboard">("chat");
   const [elapsed, setElapsed] = useState(0);
 
@@ -103,6 +117,9 @@ export function InterviewSession() {
     if (streaming) {
       return;
     }
+    stopListening();
+    stopSpeaking();
+    setDraft("");
     const history: InterviewerTurn[] = [
       ...messages
         .filter((message) => message.text.length > 0)
@@ -112,6 +129,7 @@ export function InterviewSession() {
     pushMessage("candidate", text);
     pushMessage("interviewer", "");
     setStreaming(true);
+    let replyText = "";
     try {
       await streamInterviewerTurn(
         {
@@ -120,7 +138,10 @@ export function InterviewSession() {
           history
         },
         {
-          onDelta: (delta) => setMessages((current) => appendDelta(current, delta)),
+          onDelta: (delta) => {
+            replyText += delta;
+            setMessages((current) => appendDelta(current, delta));
+          },
           onError: showErrorBubble
         }
       );
@@ -128,7 +149,20 @@ export function InterviewSession() {
       showErrorBubble("AI_STREAM_FAILED");
     } finally {
       setStreaming(false);
+      if (replyText.trim().length > 0 && voiceEnabled) {
+        speak(replyText);
+      }
     }
+  }
+
+  function handleToggleMic() {
+    if (listening) {
+      stopListening();
+      return;
+    }
+    startListening({
+      onFinal: (text) => setDraft((current) => (current.trim().length > 0 ? `${current} ${text}` : text))
+    });
   }
 
   if (phase === "setup") {
@@ -235,7 +269,20 @@ export function InterviewSession() {
           className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}
         >
           <div className="h-[62vh] min-h-[420px]">
-            <InterviewChat messages={messages} typing={waitingForFirstDelta} disabled={streaming} onSend={handleSend} />
+            <InterviewChat
+              messages={messages}
+              typing={waitingForFirstDelta}
+              disabled={streaming}
+              draft={draft}
+              onDraftChange={setDraft}
+              onSend={handleSend}
+              micSupported={sttSupported}
+              listening={listening}
+              interimText={interimText}
+              onToggleMic={handleToggleMic}
+              voiceEnabled={voiceEnabled}
+              onToggleVoice={toggleVoice}
+            />
           </div>
         </section>
         <aside className={`overflow-hidden rounded-2xl ring-1 ring-slate-200 ${whiteboardVisibleClass}`}>

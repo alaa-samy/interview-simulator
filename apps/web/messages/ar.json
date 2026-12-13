@@ -234,9 +234,13 @@
       "inputLabel": "إجابتك",
       "placeholder": "اكتب إجابتك — عربي، إنجليزي، أو مزيج…",
       "send": "إرسال",
-      "micLabel": "الوضع الصوتي",
-      "micComingSoon": "الوضع الصوتي جاي قريب",
-      "typing": "المُقابِل بيكتب…"
+      "typing": "المُقابِل بيكتب…",
+      "voiceOn": "صوت المُقابِل شغال — دوس للكتم",
+      "voiceOff": "صوت المُقابِل واقف — دوس تسمع الردود",
+      "micStart": "اتكلم إجابتك بصوتك",
+      "micStop": "قف الإدخال الصوتي",
+      "micUnsupported": "الإدخال الصوتي مش مدعوم في المتصفح ده — جرّب Chrome أو Edge",
+      "listening": "بسمعك…"
     },
     "openings": {
       "urlShortener": "يلا نصمّم URL shortener زي bit.ly. اشرح لي طريقتك — ابدأ بالـ requirements اللي هتسأل عنها.",
