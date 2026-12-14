@@ -17,6 +17,7 @@ type Phase = "setup" | "ready" | "active" | "ended";
 
 const SILENCE_SEND_MS = 1500;
 const INTERIM_WAIT_MS = 800;
+const SPEAK_FLUSH_LENGTH = 80;
 const SENTENCE_END = new Set([".", "!", "?", "؟", "…", "؛"]);
 
 const DIFFICULTY_STYLES: Record<QuestionKey, string> = {
@@ -82,6 +83,7 @@ export function InterviewSession() {
   const [questionKey, setQuestionKey] = useState<QuestionKey>("urlShortener");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [liveAnswer, setLiveAnswer] = useState("");
   const [micDenied, setMicDenied] = useState(false);
   const [mobileView, setMobileView] = useState<"chat" | "whiteboard">("chat");
   const [elapsed, setElapsed] = useState(0);
@@ -154,6 +156,7 @@ export function InterviewSession() {
       return;
     }
     answerRef.current = "";
+    setLiveAnswer("");
     void sendRef.current(text);
   }, [interimRef]);
 
@@ -167,6 +170,7 @@ export function InterviewSession() {
       }
       const current = answerRef.current.trim();
       answerRef.current = current.length > 0 ? `${current} ${text}` : text;
+      setLiveAnswer(answerRef.current);
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
       }
@@ -238,6 +242,7 @@ export function InterviewSession() {
     }
     stopSpeaking();
     answerRef.current = "";
+    setLiveAnswer("");
     const history: InterviewerTurn[] = [
       ...messages
         .filter((message) => message.text.length > 0)
@@ -267,6 +272,9 @@ export function InterviewSession() {
               if (voiceRef.current) {
                 speak(chunk);
               }
+            } else if (pending.length >= SPEAK_FLUSH_LENGTH && voiceRef.current) {
+              speak(pending);
+              pending = "";
             }
           },
           onError: showErrorBubble
@@ -406,6 +414,25 @@ export function InterviewSession() {
   const waitingForFirstDelta = streaming && lastMessageText === "";
   const chatVisibleClass = mobileView === "chat" ? "block" : "hidden lg:block";
   const whiteboardVisibleClass = mobileView === "whiteboard" ? "block" : "hidden lg:block";
+  const liveText = listening ? `${liveAnswer} ${interimText}`.replace(/\s+/g, " ").trim() : "";
+
+  const micTitle = !sttSupported ? t("chat.micUnsupported") : listening ? t("chat.micStop") : t("chat.micStart");
+  const statusLabel = speaking
+    ? t("chat.statusSpeaking")
+    : waitingForFirstDelta
+      ? t("chat.typing")
+      : listening
+        ? t("chat.listening")
+        : !sttSupported
+          ? t("chat.micUnsupported")
+          : t("chat.statusStandby");
+  const statusClass = speaking
+    ? "bg-indigo-100 text-indigo-700"
+    : waitingForFirstDelta
+      ? "bg-slate-200 text-slate-600"
+      : listening
+        ? "bg-rose-100 text-rose-700"
+        : "bg-slate-100 text-slate-500";
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col">
@@ -467,32 +494,100 @@ export function InterviewSession() {
       </div>
 
       <div className="mt-4 grid min-h-0 flex-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <section
-          className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}
-        >
-          {micDenied && (
-            <p className="border-b border-rose-100 bg-rose-50 p-3 text-sm text-rose-700">{t("ready.micDenied")}</p>
-          )}
-          <div className="min-h-0 flex-1">
-            <InterviewChat
-              messages={messages}
-              typing={waitingForFirstDelta}
-              disabled={streaming}
-              micSupported={sttSupported}
-              listening={listening}
-              interimText={interimText}
-              speaking={speaking}
-              onToggleMic={handleToggleMic}
-              voiceEnabled={voiceEnabled}
-              onToggleVoice={toggleVoice}
-            />
-          </div>
-        </section>
-        <aside className={`overflow-hidden rounded-2xl ring-1 ring-slate-200 ${whiteboardVisibleClass}`}>
+        <div className={`flex min-h-0 flex-col gap-4 ${chatVisibleClass}`}>
+          <section className="shrink-0 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+            <div className="bg-slate-900 px-4 py-2.5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-widest text-slate-100">
+                {t("problem.title")}
+              </h2>
+            </div>
+            <div className="px-4 py-3">
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${DIFFICULTY_STYLES[questionKey]}`}
+              >
+                {t(`difficulty.${DIFFICULTY_BY_QUESTION[questionKey]}`)}
+              </span>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">{t(`questions.${questionKey}.description`)}</p>
+            </div>
+          </section>
+          <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200">
+            {micDenied && (
+              <p className="border-b border-rose-100 bg-rose-50 p-3 text-sm text-rose-700">{t("ready.micDenied")}</p>
+            )}
+            <div className="min-h-0 flex-1">
+              <InterviewChat messages={messages} typing={waitingForFirstDelta} liveText={liveText} />
+            </div>
+          </section>
+        </div>
+        <aside className={`overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200 ${whiteboardVisibleClass}`}>
           <div className="h-full min-h-[420px]">
             <WhiteboardPanel />
           </div>
         </aside>
+      </div>
+
+      <div className="mt-4 flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+        <span
+          className={`inline-flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${statusClass}`}
+        >
+          {listening && !speaking && !waitingForFirstDelta && (
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+            </span>
+          )}
+          {speaking && !waitingForFirstDelta && (
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-500" />
+          )}
+          <span className="truncate">{statusLabel}</span>
+        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleMic}
+            disabled={!sttSupported || streaming}
+            title={micTitle}
+            aria-label={micTitle}
+            aria-pressed={listening}
+            className={`flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition ${
+              listening
+                ? "animate-pulse bg-rose-500 text-white hover:bg-rose-600"
+                : "bg-indigo-600 text-white hover:bg-indigo-500 disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-400"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={toggleVoice}
+            title={voiceEnabled ? t("chat.voiceOn") : t("chat.voiceOff")}
+            aria-label={voiceEnabled ? t("chat.voiceOn") : t("chat.voiceOff")}
+            aria-pressed={voiceEnabled}
+            className={`flex h-10 w-10 items-center justify-center rounded-full ring-1 ring-inset transition ${
+              voiceEnabled
+                ? "bg-indigo-50 text-indigo-600 ring-indigo-300 hover:bg-indigo-100"
+                : "text-slate-500 ring-slate-200 hover:bg-slate-50 hover:text-slate-700"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d={
+                  voiceEnabled
+                    ? "M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"
+                    : "M17.25 9.75 19.5 12m0 0 2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6 4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"
+                }
+              />
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -275,6 +275,9 @@
       "back": "Back",
       "micDenied": "Microphone permission was blocked — allow it in your browser settings and try again.",
       "micUnsupported": "Voice input needs Chrome, Edge, or Safari — you can join and type your answers instead."
+    },
+    "problem": {
+      "title": "Problem"
     }
   }
 }
