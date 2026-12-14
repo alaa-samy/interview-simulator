@@ -7,6 +7,7 @@ export type ChatMessage = {
   id: number;
   role: "interviewer" | "candidate";
   text: string;
+  at: number;
 };
 
 type Props = {
@@ -16,14 +17,23 @@ type Props = {
   micSupported: boolean;
   listening: boolean;
   interimText: string;
+  speaking: boolean;
   onToggleMic: () => void;
   voiceEnabled: boolean;
   onToggleVoice: () => void;
 };
 
+function formatTime(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60)
+    .toString()
+    .padStart(2, "0");
+  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
 function MicIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-6 w-6" aria-hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden>
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -56,6 +66,7 @@ export function InterviewChat({
   micSupported,
   listening,
   interimText,
+  speaking,
   onToggleMic,
   voiceEnabled,
   onToggleVoice
@@ -65,24 +76,54 @@ export function InterviewChat({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length, typing]);
+  }, [messages.length, typing, interimText]);
 
   const micTitle = !micSupported ? t("micUnsupported") : listening ? t("micStop") : t("micStart");
 
+  const statusLabel = speaking
+    ? t("statusSpeaking")
+    : typing
+      ? t("typing")
+      : listening
+        ? t("listening")
+        : !micSupported
+          ? t("micUnsupported")
+          : t("statusStandby");
+
+  const statusClass = speaking
+    ? "bg-indigo-100 text-indigo-700"
+    : typing
+      ? "bg-slate-200 text-slate-600"
+      : listening
+        ? "bg-rose-100 text-rose-700"
+        : "bg-slate-100 text-slate-500";
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-6" aria-live="polite">
+      <div className="flex items-center justify-between bg-emerald-900 px-4 py-2.5">
+        <h2 className="text-[11px] font-semibold uppercase tracking-widest text-emerald-100">{t("transcriptTitle")}</h2>
+        <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+          {t("live")}
+        </span>
+      </div>
+      <div className="flex-1 space-y-3 overflow-y-auto bg-emerald-50/50 p-4" aria-live="polite">
         {messages.map((message) => (
           <div key={message.id} className={message.role === "interviewer" ? "flex" : "flex justify-end"}>
             <div className={`max-w-[85%] ${message.role === "interviewer" ? "" : "text-end"}`}>
-              <p className="text-xs font-medium text-slate-500">
-                {message.role === "interviewer" ? t("interviewerLabel") : t("youLabel")}
+              <p className="flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-wide">
+                <span className={message.role === "interviewer" ? "text-rose-500" : "text-blue-600"}>
+                  {message.role === "interviewer" ? t("interviewerLabel") : t("youLabel")}
+                </span>
+                <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-slate-400">
+                  {formatTime(message.at)}
+                </span>
               </p>
               <p
-                className={`mt-1 rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                className={`mt-1 rounded-xl px-3.5 py-2 text-start text-sm leading-relaxed ${
                   message.role === "interviewer"
-                    ? "bg-white text-slate-700 ring-1 ring-slate-200"
-                    : "bg-indigo-600 text-white"
+                    ? "bg-white text-slate-700 ring-1 ring-emerald-100"
+                    : "bg-blue-50 text-slate-700 ring-1 ring-blue-100"
                 }`}
               >
                 {message.text}
@@ -90,24 +131,32 @@ export function InterviewChat({
             </div>
           </div>
         ))}
+        {listening && interimText.trim().length > 0 && (
+          <div className="flex justify-end">
+            <div className="max-w-[85%] text-end">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-600">{t("youLabel")}</p>
+              <p className="mt-1 rounded-xl border border-dashed border-blue-300 px-3.5 py-2 text-start text-sm italic text-slate-500">
+                {interimText}
+              </p>
+            </div>
+          </div>
+        )}
         {typing && <p className="text-xs text-slate-500">{t("typing")}</p>}
         <div ref={bottomRef} />
       </div>
-      <div className="border-t border-slate-200 bg-white p-3 sm:p-4">
-        {listening && (
-          <div className="mb-3 flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-            </span>
-            <span className="text-sm font-medium text-rose-600">{t("listening")}</span>
-          </div>
-        )}
-        {listening && interimText.trim().length > 0 && (
-          <p className="mb-3 truncate text-xs italic text-slate-500">{interimText}</p>
-        )}
-        <div className="flex items-center justify-center gap-6">
-          <div className="flex items-center gap-2">
+      <div className="border-t border-emerald-100 bg-white p-3">
+        <div className="flex items-center justify-between gap-3">
+          <span className={`inline-flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${statusClass}`}>
+            {listening && !speaking && !typing && (
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+              </span>
+            )}
+            {speaking && !typing && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-500" />}
+            <span className="truncate">{statusLabel}</span>
+          </span>
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={onToggleMic}
@@ -115,7 +164,7 @@ export function InterviewChat({
               title={micTitle}
               aria-label={micTitle}
               aria-pressed={listening}
-              className={`flex h-12 w-12 items-center justify-center rounded-full shadow-sm transition ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition ${
                 listening
                   ? "animate-pulse bg-rose-500 text-white hover:bg-rose-600"
                   : "bg-indigo-600 text-white hover:bg-indigo-500 disabled:pointer-events-none disabled:bg-slate-200 disabled:text-slate-400"
@@ -123,11 +172,6 @@ export function InterviewChat({
             >
               <MicIcon />
             </button>
-            <span className="text-xs font-medium text-slate-600">
-              {!micSupported ? t("micUnsupported") : listening ? t("micStop") : t("micStart")}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onToggleVoice}
@@ -142,7 +186,6 @@ export function InterviewChat({
             >
               <SpeakerIcon enabled={voiceEnabled} />
             </button>
-            <span className="text-xs font-medium text-slate-600">{voiceEnabled ? t("voiceOn") : t("voiceOff")}</span>
           </div>
         </div>
       </div>

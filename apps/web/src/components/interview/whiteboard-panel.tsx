@@ -17,8 +17,8 @@ export function WhiteboardPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
-        <h2 className="text-sm font-semibold text-slate-900">{t("title")}</h2>
+      <div className="flex items-center justify-between gap-2 bg-slate-900 px-4 py-2.5">
+        <h2 className="text-[11px] font-semibold uppercase tracking-widest text-slate-100">{t("title")}</h2>
         <div className="flex items-center gap-1" role="toolbar" aria-label={t("title")}>
           {TOOL_KEYS.map((tool) => (
             <button
@@ -27,7 +27,7 @@ export function WhiteboardPanel() {
               disabled
               title={t(`tools.${tool}`)}
               aria-label={t(`tools.${tool}`)}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 disabled:pointer-events-none"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-800 hover:text-slate-200 disabled:pointer-events-none"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4" aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d={TOOL_ICONS[tool]} />

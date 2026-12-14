@@ -53,6 +53,7 @@ export function useSpeech(locale: string) {
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState("");
+  const [speaking, setSpeaking] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const handlersRef = useRef<StartListeningHandlers | null>(null);
@@ -87,9 +88,11 @@ export function useSpeech(locale: string) {
     const utterance = queueRef.current.shift();
     if (!utterance) {
       playingRef.current = false;
+      setSpeaking(false);
       return;
     }
     playingRef.current = true;
+    setSpeaking(true);
     const advance = () => playNext();
     utterance.onend = advance;
     utterance.onerror = advance;
@@ -99,6 +102,7 @@ export function useSpeech(locale: string) {
   const stopSpeaking = useCallback(() => {
     queueRef.current = [];
     playingRef.current = false;
+    setSpeaking(false);
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -134,6 +138,7 @@ export function useSpeech(locale: string) {
       if (enabled) {
         queueRef.current = [];
         playingRef.current = false;
+        setSpeaking(false);
         if ("speechSynthesis" in window) {
           window.speechSynthesis.cancel();
         }
@@ -232,6 +237,7 @@ export function useSpeech(locale: string) {
     listening,
     interimText,
     interimRef,
+    speaking,
     startListening,
     stopListening,
     speak,

@@ -226,18 +226,24 @@
     "session": {
       "end": "إنهاء الجلسة",
       "mobileChat": "المحادثة",
-      "mobileWhiteboard": "اللوحة"
+      "mobileWhiteboard": "اللوحة",
+      "brand": "VocalBoard",
+      "fullscreen": "ملء الشاشة"
     },
     "chat": {
-      "interviewerLabel": "المُقابِل",
-      "youLabel": "أنت",
+      "interviewerLabel": "المُقابِل الآلي",
+      "youLabel": "أنتِ (المُتقدّم)",
       "typing": "المُقابِل بيكتب…",
       "voiceOn": "صوت المُقابِل شغال — دوس للكتم",
       "voiceOff": "صوت المُقابِل واقف — دوس تسمع الردود",
       "micStart": "اتكلم إجابتك بصوتك",
       "micStop": "قف الإدخال الصوتي",
       "micUnsupported": "الإدخال الصوتي مش مدعوم في المتصفح ده — جرّب Chrome أو Edge",
-      "listening": "بسمعك…"
+      "listening": "بسمعك…",
+      "transcriptTitle": "بث الصوت المباشر — النص",
+      "live": "مباشر",
+      "statusSpeaking": "المُقابِل بيتكلم الآن",
+      "statusStandby": "المايك جاهز — ابدأي اتكلمي"
     },
     "openings": {
       "urlShortener": "يلا نصمّم URL shortener زي bit.ly. اشرح لي طريقتك — ابدأ بالـ requirements اللي هتسأل عنها.",
