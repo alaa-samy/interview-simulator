@@ -15,8 +15,8 @@ type QuestionKey = (typeof QUESTION_KEYS)[number];
 
 type Phase = "setup" | "ready" | "active" | "ended";
 
-const SILENCE_SEND_MS = 2200;
-const INTERIM_WAIT_MS = 1200;
+const SILENCE_SEND_MS = 1500;
+const INTERIM_WAIT_MS = 800;
 const SENTENCE_END = new Set([".", "!", "?", "؟", "…", "؛"]);
 
 const DIFFICULTY_STYLES: Record<QuestionKey, string> = {
@@ -75,7 +75,6 @@ export function InterviewSession() {
     speak,
     stopSpeaking,
     speaking,
-    waitUntilSpeechDone,
     requestMicPermission
   } = useSpeech(locale);
 
@@ -95,11 +94,16 @@ export function InterviewSession() {
   const micDesiredRef = useRef(false);
   const streamingRef = useRef(false);
   const voiceRef = useRef(false);
+  const speakingRef = useRef(false);
   const sendRef = useRef<(text: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
     voiceRef.current = voiceEnabled;
   }, [voiceEnabled]);
+
+  useEffect(() => {
+    speakingRef.current = speaking;
+  }, [speaking]);
 
   useEffect(() => {
     if (phase !== "active") {
@@ -155,6 +159,12 @@ export function InterviewSession() {
 
   const handleMicFinal = useCallback(
     (text: string) => {
+      if (streamingRef.current) {
+        if (speakingRef.current && text.trim().split(/\s+/).length >= 2) {
+          stopSpeaking();
+        }
+        return;
+      }
       const current = answerRef.current.trim();
       answerRef.current = current.length > 0 ? `${current} ${text}` : text;
       if (silenceTimerRef.current) {
@@ -162,7 +172,7 @@ export function InterviewSession() {
       }
       silenceTimerRef.current = setTimeout(submitDraft, SILENCE_SEND_MS);
     },
-    [submitDraft]
+    [stopSpeaking, submitDraft]
   );
 
   const handleMicError = useCallback(() => {
@@ -226,7 +236,6 @@ export function InterviewSession() {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
-    stopListening();
     stopSpeaking();
     answerRef.current = "";
     const history: InterviewerTurn[] = [
@@ -272,13 +281,6 @@ export function InterviewSession() {
         speak(pending);
       }
       pending = "";
-      if (liveRef.current && micDesiredRef.current && sttSupported) {
-        void waitUntilSpeechDone().then(() => {
-          if (liveRef.current && micDesiredRef.current) {
-            startListening({ onFinal: handleMicFinal, onError: handleMicError });
-          }
-        });
-      }
     }
   }
 
@@ -406,7 +408,7 @@ export function InterviewSession() {
   const whiteboardVisibleClass = mobileView === "whiteboard" ? "block" : "hidden lg:block";
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 shadow-sm">
         <div className="flex min-w-0 items-center gap-3">
           <span className="shrink-0 text-sm font-bold text-white">{t("session.brand")}</span>
@@ -464,7 +466,7 @@ export function InterviewSession() {
         ))}
       </div>
 
-      <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="mt-4 grid min-h-0 flex-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <section
           className={`flex flex-col overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-200 ${chatVisibleClass}`}
         >
@@ -487,7 +489,7 @@ export function InterviewSession() {
           </div>
         </section>
         <aside className={`overflow-hidden rounded-2xl ring-1 ring-slate-200 ${whiteboardVisibleClass}`}>
-          <div className="h-[62vh] min-h-[420px]">
+          <div className="h-full min-h-[420px]">
             <WhiteboardPanel />
           </div>
         </aside>
