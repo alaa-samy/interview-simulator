@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { InterviewerTurn } from "@interview-simulator/shared";
+import type { InterviewerTurn, WhiteboardItem } from "@interview-simulator/shared";
 import { Link } from "@/i18n/navigation";
 import { streamInterviewerTurn } from "@/lib/interview-stream";
 import { InterviewChat, type ChatMessage } from "./interview-chat";
@@ -91,6 +91,7 @@ export function InterviewSession() {
   const nextMessageId = useRef(1);
   const startedAtRef = useRef(0);
   const answerRef = useRef("");
+  const whiteboardItemsRef = useRef<WhiteboardItem[]>([]);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveRef = useRef(false);
   const micDesiredRef = useRef(false);
@@ -259,7 +260,9 @@ export function InterviewSession() {
         {
           questionKey,
           questionTitle: t(`questions.${questionKey}.title`),
-          history
+          history,
+          whiteboard:
+            whiteboardItemsRef.current.length > 0 ? whiteboardItemsRef.current : undefined
         },
         {
           onDelta: (delta) => {
@@ -295,6 +298,10 @@ export function InterviewSession() {
   useEffect(() => {
     sendRef.current = handleSend;
   });
+
+  const handleWhiteboardChange = useCallback((items: WhiteboardItem[]) => {
+    whiteboardItemsRef.current = items;
+  }, []);
 
   function handleFullscreen() {
     if (document.fullscreenElement) {
@@ -521,7 +528,7 @@ export function InterviewSession() {
         </div>
         <aside className={`overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200 ${whiteboardVisibleClass}`}>
           <div className="h-full min-h-[420px]">
-            <WhiteboardPanel />
+            <WhiteboardPanel onItemsChange={handleWhiteboardChange} />
           </div>
         </aside>
       </div>

@@ -258,13 +258,22 @@
     },
     "whiteboard": {
       "title": "Architecture whiteboard",
-      "comingSoon": "The whiteboard is coming soon — you will sketch your architecture here while you talk, and the interviewer will see it and comment on it.",
+      "aiVisible": "AI sees this",
       "tools": {
-        "select": "Select",
-        "box": "Box",
+        "pen": "Pen",
+        "eraser": "Eraser",
+        "rectangle": "Rectangle",
         "arrow": "Arrow",
-        "text": "Text",
-        "clear": "Clear"
+        "undo": "Undo",
+        "clear": "Clear all"
+      },
+      "colors": {
+        "indigo": "Indigo",
+        "rose": "Rose",
+        "amber": "Amber",
+        "emerald": "Emerald",
+        "sky": "Sky blue",
+        "black": "Black"
       }
     },
     "ready": {
